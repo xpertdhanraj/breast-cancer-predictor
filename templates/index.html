@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Breast Cancer Predictor · ML</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #faf7ff; color: #1f1534; }
+    main { max-width: 1000px; margin: 0 auto; padding: 44px 20px; }
+    h1 { font-size: 2rem; } h2 { font-size: 1.1rem; margin-bottom: 12px; }
+    .sub { color: #6b6280; margin: 6px 0 24px; }
+    .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 24px; }
+    .kpi { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 4px 14px -8px rgba(76,29,149,.3); }
+    .kpi b { display: block; font-size: 1.5rem; color: #7c3aed; }
+    .kpi span { font-size: .8rem; color: #6b6280; }
+    .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; }
+    .card { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 4px 14px -8px rgba(76,29,149,.3); }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+    label { font-size: .8rem; color: #6b6280; display: block; text-transform: capitalize; }
+    input { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid #e4dcf5; border-radius: 8px; }
+    .actions { display: flex; gap: 10px; margin-top: 16px; }
+    button { flex: 1; font: inherit; font-weight: 600; padding: 11px; border-radius: 10px; border: none; background: #7c3aed; color: #fff; cursor: pointer; }
+    button.ghost { background: #fff; color: #7c3aed; border: 1.5px solid #7c3aed; }
+    #result { text-align: center; padding: 26px 10px; border-radius: 12px; background: #f5f3ff; margin-bottom: 14px; }
+    #result .label { font-size: 2rem; font-weight: 800; }
+    .benign { color: #16a34a; } .malignant { color: #dc2626; }
+    img { width: 100%; border-radius: 10px; margin-top: 10px; }
+    .note { font-size: .8rem; color: #8a8199; margin-top: 18px; }
+    @media (max-width: 800px) { .grid, .kpis { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🩺 Breast Cancer Predictor</h1>
+  <p class="sub">Best model: <b>{{ metrics.best_model }}</b>, chosen from 4 models with 5-fold cross-validation and tuned with grid search.</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>{{ '%.1f' % (metrics.test_accuracy*100) }}%</b><span>Accuracy</span></div>
+    <div class="kpi"><b>{{ '%.1f' % (metrics.test_precision*100) }}%</b><span>Precision</span></div>
+    <div class="kpi"><b>{{ '%.1f' % (metrics.test_recall*100) }}%</b><span>Recall</span></div>
+    <div class="kpi"><b>{{ '%.3f' % metrics.test_f1 }}</b><span>F1 score</span></div>
+    <div class="kpi"><b>{{ '%.3f' % metrics.test_roc_auc }}</b><span>ROC AUC</span></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Tumour measurements</h2>
+      <div class="fields">
+        {% for f in form_features %}
+          <div><label for="f{{ loop.index }}">{{ f }}</label><input id="f{{ loop.index }}" data-feature="{{ f }}" type="number" step="any" value="{{ medians[f] }}" /></div>
+        {% endfor %}
+      </div>
+      <div class="actions">
+        <button class="ghost" id="sample">Load random test patient</button>
+        <button id="predict">Predict</button>
+      </div>
+      <p class="note">The other 20 features ("error" and "worst" values) come from the loaded patient, or from dataset medians if none is loaded.</p>
+    </div>
+    <div>
+      <div class="card" id="result"><div class="label" id="label">-</div><div id="actual">Enter values or load a patient</div></div>
+      <div class="card"><h2>Confusion matrix (test set)</h2><img src="/artifacts/confusion_matrix.png" alt="Confusion matrix" /></div>
+    </div>
+  </div>
+  <p class="note">⚠️ Educational project only. It is not a medical device and must not be used for diagnosis.</p>
+</main>
+<script>
+  let base = {};
+  let actual = null;
+  const inputs = [...document.querySelectorAll("[data-feature]")];
+
+  document.getElementById("sample").onclick = async () => {
+    const data = await (await fetch("/api/sample")).json();
+    base = data.features;
+    actual = data.actual;
+    inputs.forEach((i) => (i.value = base[i.dataset.feature]));
+    predict();
+  };
+
+  async function predict() {
+    const features = { ...base };
+    inputs.forEach((i) => (features[i.dataset.feature] = Number(i.value)));
+    const res = await fetch("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ features }) });
+    const out = await res.json();
+    const label = document.getElementById("label");
+    label.textContent = out.prediction || out.error;
+    label.className = "label " + (out.malignant ? "malignant" : "benign");
+    document.getElementById("actual").textContent = actual ? `Actual diagnosis: ${actual}` : "Prediction";
+  }
+  document.getElementById("predict").onclick = predict;
+  inputs.forEach((i) => i.addEventListener("input", () => (actual = null)));
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "best_model": "Logistic Regression",
+  "best_params": {
+    "C": 1
+  },
+  "test_accuracy": 0.9649,
+  "test_precision": 0.975,
+  "test_recall": 0.9286,
+  "test_f1": 0.9512,
+  "test_roc_auc": 0.996,
+  "model_comparison": {
+    "Logistic Regression": {
+      "cv_f1_mean": 0.964,
+      "cv_f1_std": 0.0207
+    },
+    "Random Forest": {
+      "cv_f1_mean": 0.9519,
+      "cv_f1_std": 0.0207
+    },
+    "SVM": {
+      "cv_f1_mean": 0.961,
+      "cv_f1_std": 0.0082
+    },
+    "KNN": {
+      "cv_f1_mean": 0.951,
+      "cv_f1_std": 0.0263
+    }
+  }
+}
